@@ -59,7 +59,7 @@
     .file-info { min-width: 0; }
     .file-name { overflow: hidden; max-width: 560px; color: #24354c; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
     .file-size { margin-top: 3px; color: #8795a7; font-size: 11px; }
-    .control-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-top: 22px; }
+    .control-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
     .field-label { display: block; margin: 0 0 8px 2px; color: #50617a; font-size: 12px; font-weight: 700; }
     select { width: 100%; height: 46px; padding: 0 38px 0 13px; border: 1px solid var(--line); border-radius: 11px; color: #24354c; background: #fff; font: inherit; font-size: 13px; outline: none; }
     select:focus-visible, button:focus-visible, .drop-zone:focus-within { outline: 3px solid rgba(23,105,210,.23); outline-offset: 2px; }
@@ -157,13 +157,6 @@
             <span class="field-label">当前转换</span>
             <div id="direction" style="height:46px;display:flex;align-items:center;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:#f8fafc;color:#61728a;font-size:13px">选择文件后显示转换方向</div>
           </div>
-          <div>
-            <label class="field-label" for="structureMode">模型导出方式</label>
-            <select id="structureMode" disabled>
-              <option value="separate">分别导出（每个模型一个文件）</option>
-              <option value="merged">合并导出（一个文件含子模型）</option>
-            </select>
-          </div>
         </div>
 
         <div class="actions">
@@ -178,7 +171,7 @@
           <div class="stats" id="stats"></div>
         </div>
       </div>
-      <div class="card-foot"><svg class="shield" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转换在浏览器本地完成，不会上传模型。分别导出会打包独立 3DM；合并导出会在单个 3DM 文件中写入多个带名称的面片对象。建议在 3DMine 中检查模型树。材质、纹理及颜色属性不会写入目标格式。</span></div>
+      <div class="card-foot"><svg class="shield" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转换在浏览器本地完成，不会上传模型。多个 GOCAD TSurf 会分别生成带名称的 3DM，并打包为 ZIP。材质、纹理及颜色属性不会写入目标格式。</span></div>
     </section>
 
     <section class="support" aria-label="格式说明">
@@ -196,7 +189,6 @@
       const $ = (id) => document.getElementById(id);
       const fileInput = $('fileInput');
       const target = $('targetFormat');
-      const structureMode = $('structureMode');
       const dropZone = $('dropZone');
       const convertButton = $('convertButton');
       let selectedFile = null;
@@ -372,13 +364,13 @@
       }
 
       function encode3dmName(name) {
-        const map = new Map([['Ⅰ', [0xa2, 0xf1]], ['Ⅱ', [0xa2, 0xf2]], ['Ⅲ', [0xa2, 0xf3]], ['Ⅳ', [0xa2, 0xf4]], ['Ⅴ', [0xa2, 0xf5]], ['Ⅵ', [0xa2, 0xf6]], ['Ⅶ', [0xa2, 0xf7]], ['Ⅷ', [0xa2, 0xf8]], ['Ⅸ', [0xa2, 0xf9]], ['Ⅹ', [0xa2, 0xfa]], ['Ⅺ', [0xa2, 0xfb]], ['Ⅻ', [0xa2, 0xfc]]]);
+        const map = new Map([['Ⅰ', [0xa2, 0xf1]], ['Ⅱ', [0xa2, 0xf2]], ['Ⅲ', [0xa2, 0xf3]], ['Ⅳ', [0xa2, 0xf4]], ['Ⅴ', [0xa2, 0xf5]], ['Ⅵ', [0xa2, 0xf6]], ['Ⅶ', [0xa2, 0xf7]], ['Ⅷ', [0xa2, 0xf8]], ['Ⅸ', [0xa2, 0xf9]], ['Ⅹ', [0xa2, 0xfa]], ['Ⅺ', [0xa2, 0xfb]], ['Ⅻ', [0xa2, 0xfc]], ['‘', [0xa1, 0xae]], ['’', [0xa1, 0xaf]], ['“', [0xa1, 0xb0]], ['”', [0xa1, 0xb1]], ['—', [0xa1, 0xaa]], ['·', [0xa1, 0xa4]], ['（', [0xa3, 0xa8]], ['）', [0xa3, 0xa9]]]);
         const bytes = [];
         for (const char of name) {
           const point = char.codePointAt(0);
           if (point < 0x80) bytes.push(point);
           else if (map.has(char)) bytes.push(...map.get(char));
-          else throw new Error(`模型名“${name}”含暂不支持的非 ASCII 字符。合并导出请将名称改为 ASCII 或罗马数字Ⅰ至Ⅴ；分别导出可保留文件名。`);
+          else throw new Error(`模型名“${name}”中的字符“${char}”暂不支持 3DMine 名称编码（U+${point.toString(16).toUpperCase().padStart(4, '0')}）。`);
         }
         if (!bytes.length || bytes.length > 240) throw new Error(`模型名“${name}”为空或太长。`);
         return Uint8Array.from(bytes);
@@ -478,7 +470,6 @@
           $('dropTitle').textContent = '拖放模型文件到这里';
           $('dropHint').innerHTML = '或<span class="choose-link"> 浏览并选择文件</span> · 支持 .3dm、.ts、.obj';
           target.disabled = true;
-          structureMode.disabled = true;
           convertButton.disabled = true;
           $('direction').textContent = '选择文件后显示转换方向';
           return;
@@ -493,7 +484,6 @@
         $('fileIcon').textContent = ext.slice(1).toUpperCase();
         target.disabled = false;
         target.value = ext === '.ts' ? '.3dm' : '.ts';
-        structureMode.value = 'separate';
         updateDirection();
         convertButton.disabled = false;
       }
@@ -503,7 +493,6 @@
         const ext = selectedFile.name.slice(selectedFile.name.lastIndexOf('.')).toLowerCase();
         const sourceName = ext === '.3dm' ? '3DMine' : ext === '.ts' ? 'GOCAD TSurf' : 'OBJ 网格';
         const targetName = target.value === '.3dm' ? '3DMine' : 'GOCAD TSurf';
-        structureMode.disabled = !(ext === '.ts' && target.value === '.3dm');
         if (ext === target.value) {
           convertButton.disabled = true;
           $('direction').textContent = '请选择不同的输出格式';
@@ -546,8 +535,8 @@
           else meshes = [parseObj(await selectedFile.text())];
           let blob, outputName, actualExt = outputExt;
           if (outputExt === '.3dm') {
-            if (meshes.length === 1 || structureMode.value === 'merged') {
-              const data = meshes.length === 1 ? to3dm(meshes[0]) : to3dmMany(meshes);
+            if (meshes.length === 1) {
+              const data = to3dm(meshes[0]);
               blob = new Blob([data], { type: 'application/octet-stream' });
               outputName = `${shortName(selectedFile.name.replace(/\.[^.]+$/, ''))}.3dm`;
             } else {
