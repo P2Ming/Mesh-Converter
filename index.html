@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>网格格式转换 · 3DMine / GOCAD</title>
+  <style>
+    :root {
+      --ink: #17243a;
+      --muted: #67768c;
+      --line: #dce5ef;
+      --paper: #ffffff;
+      --canvas: #f2f6fa;
+      --blue: #1769d2;
+      --blue-dark: #0e4fa8;
+      --teal: #149b91;
+      --success: #16774e;
+      --error: #b43a43;
+      --shadow: 0 22px 70px rgba(25, 48, 79, .10);
+      font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 10% 0%, rgba(31, 126, 215, .10), transparent 35rem),
+        radial-gradient(ellipse at 95% 15%, rgba(20, 155, 145, .09), transparent 28rem),
+        var(--canvas);
+    }
+    .shell { width: min(100% - 40px, 960px); margin: 0 auto; padding: 44px 0 34px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: white; background: linear-gradient(145deg, #267ee1, #1354af); box-shadow: 0 8px 18px rgba(23,105,210,.23); }
+    .local-pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid #cfe5dc; border-radius: 999px; color: #23694f; background: rgba(255,255,255,.74); font-size: 12px; font-weight: 650; }
+    .local-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #28a36c; box-shadow: 0 0 0 3px rgba(40,163,108,.12); }
+    .intro { max-width: 710px; margin: 0 auto 26px; text-align: center; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 43px); line-height: 1.2; letter-spacing: -.035em; }
+    .subtitle { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.75; }
+    .formats { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
+    .format { display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border: 1px solid #d8e3ef; border-radius: 9px; background: rgba(255,255,255,.72); color: #3c506b; font-size: 12px; font-weight: 650; }
+    .format b { color: var(--blue); font-size: 11px; }
+    .format-arrow { color: #9baabd; font-size: 15px; }
+    .card { overflow: hidden; border: 1px solid rgba(215,225,237,.9); border-radius: 22px; background: var(--paper); box-shadow: var(--shadow); }
+    .card-main { padding: clamp(22px, 5vw, 42px); }
+    .drop-zone { position: relative; display: grid; justify-items: center; min-height: 230px; padding: 28px; border: 1.5px dashed #aac4e0; border-radius: 17px; background: linear-gradient(145deg, #f8fbff, #f5faff); text-align: center; transition: .18s ease; }
+    .drop-zone:hover, .drop-zone.dragging { border-color: var(--blue); background: #eef6ff; box-shadow: inset 0 0 0 1px rgba(23,105,210,.10); }
+    .drop-zone.has-file { min-height: 170px; border-style: solid; border-color: #9ac3ee; background: #f4f9ff; }
+    .drop-zone input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .upload-icon { display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 14px; border: 1px solid #d9e8f8; border-radius: 15px; color: var(--blue); background: white; box-shadow: 0 6px 16px rgba(43,103,169,.08); }
+    .drop-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .drop-hint { margin: 7px 0 0; color: var(--muted); font-size: 13px; }
+    .choose-link { color: var(--blue); font-weight: 700; }
+    .file-chip { display: none; align-items: center; gap: 12px; max-width: 100%; margin-top: 17px; padding: 10px 14px; border: 1px solid #dce7f3; border-radius: 12px; background: white; text-align: left; }
+    .has-file .file-chip { display: flex; }
+    .file-icon { display: grid; place-items: center; flex: 0 0 36px; height: 40px; border-radius: 9px; color: var(--blue); background: #eaf3ff; font-size: 10px; font-weight: 800; }
+    .file-info { min-width: 0; }
+    .file-name { overflow: hidden; max-width: 560px; color: #24354c; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .file-size { margin-top: 3px; color: #8795a7; font-size: 11px; }
+    .control-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+    .field-label { display: block; margin: 0 0 8px 2px; color: #50617a; font-size: 12px; font-weight: 700; }
+    select { width: 100%; height: 46px; padding: 0 38px 0 13px; border: 1px solid var(--line); border-radius: 11px; color: #24354c; background: #fff; font: inherit; font-size: 13px; outline: none; }
+    select:focus-visible, button:focus-visible, .drop-zone:focus-within { outline: 3px solid rgba(23,105,210,.23); outline-offset: 2px; }
+    .actions { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 22px; }
+    .action-note { color: #8290a3; font-size: 12px; line-height: 1.5; }
+    .buttons { display: flex; gap: 9px; }
+    button { min-height: 44px; padding: 0 17px; border: 1px solid transparent; border-radius: 11px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: .15s ease; }
+    .primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 156px; color: #fff; background: linear-gradient(135deg, #2079dc, #145bb8); box-shadow: 0 8px 18px rgba(23,105,210,.20); }
+    .primary:hover:not(:disabled) { transform: translateY(-1px); background: linear-gradient(135deg, #176dcf, #104e9f); box-shadow: 0 10px 23px rgba(23,105,210,.27); }
+    .primary:disabled { cursor: not-allowed; color: #96a6b8; background: #e8edf3; box-shadow: none; }
+    .secondary { color: #54657c; border-color: var(--line); background: white; }
+    .secondary:hover { background: #f5f8fb; }
+    .spinner { display: none; width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+    .busy .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .result { display: none; margin-top: 22px; border: 1px solid #d6e5f3; border-radius: 14px; background: #f7fbff; }
+    .result.visible { display: block; }
+    .result.error { border-color: #f0c9cc; background: #fff8f8; }
+    .result-head { display: flex; align-items: center; gap: 10px; padding: 15px 17px 11px; }
+    .result-symbol { display: grid; place-items: center; flex: 0 0 25px; height: 25px; border-radius: 50%; color: var(--success); background: #e0f3e9; font-size: 14px; font-weight: 800; }
+    .error .result-symbol { color: var(--error); background: #fbe4e5; }
+    .result-title { font-size: 13px; font-weight: 750; }
+    .result-message { color: var(--muted); font-size: 12px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 17px 16px; }
+    .stat { min-width: 0; padding: 10px 11px; border: 1px solid #e1eaf3; border-radius: 10px; background: white; }
+    .stat-label { color: #8593a5; font-size: 10px; font-weight: 650; }
+    .stat-value { overflow: hidden; margin-top: 4px; color: #263a53; font-size: 13px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .card-foot { display: flex; align-items: flex-start; gap: 12px; padding: 16px clamp(22px, 5vw, 42px); border-top: 1px solid #edf1f5; background: #fbfcfe; color: #758397; font-size: 11px; line-height: 1.7; }
+    .shield { flex: 0 0 auto; color: var(--teal); }
+    .support { width: min(100% - 40px, 960px); margin: 22px auto 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .support-item { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px; border: 1px solid rgba(215,225,237,.75); border-radius: 12px; background: rgba(255,255,255,.62); }
+    .support-icon { display: grid; place-items: center; flex: 0 0 25px; height: 25px; border-radius: 8px; color: #2870bc; background: #e5f0fc; font-size: 11px; font-weight: 800; }
+    .support-title { color: #40536c; font-size: 11px; font-weight: 750; }
+    .support-copy { margin-top: 3px; color: #7c8a9c; font-size: 10px; line-height: 1.5; }
+    footer { padding: 20px 12px 0; color: #95a1b0; text-align: center; font-size: 10px; }
+    @media (max-width: 650px) {
+      .shell { width: min(100% - 24px, 960px); padding-top: 24px; }
+      .topline { margin-bottom: 23px; }
+      .brand { font-size: 12px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .local-pill { padding: 7px 9px; font-size: 10px; }
+      .subtitle { font-size: 13px; }
+      .formats { gap: 5px; }
+      .format { padding: 6px 8px; font-size: 10px; }
+      .card { border-radius: 17px; }
+      .drop-zone { min-height: 205px; padding: 22px 14px; }
+      .control-row { grid-template-columns: 1fr; gap: 13px; }
+      .actions { align-items: stretch; flex-direction: column; }
+      .buttons { width: 100%; }
+      .buttons button { flex: 1; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .support { width: min(100% - 24px, 960px); grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topline">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5v-9Z" stroke="currentColor" stroke-width="1.7"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.4V20" stroke="currentColor" stroke-width="1.5"/><path d="m8 5.3 8 4.6" stroke="currentColor" stroke-width="1.3" opacity=".75"/></svg></span>地质网格工具</div>
+      <span class="local-pill">文件仅在本机处理</span>
+    </div>
+
+    <header class="intro">
+      <h1>网格格式转换</h1>
+      <p class="subtitle">在 3DMine、GOCAD 与 OBJ 之间转换三角网面，保留顶点坐标和面片连接关系。</p>
+      <div class="formats" aria-label="支持格式">
+        <span class="format"><b>3DM</b> 3DMine</span><span class="format-arrow">↔</span>
+        <span class="format"><b>TS</b> GOCAD</span><span class="format-arrow">↔</span>
+        <span class="format"><b>OBJ</b> 网格</span>
+      </div>
+    </header>
+
+    <section class="card" aria-label="模型转换">
+      <div class="card-main">
+        <div class="drop-zone" id="dropZone">
+          <input id="fileInput" type="file" accept=".3dm,.ts,.obj" aria-label="选择 3DM、TS 或 OBJ 文件">
+          <div class="upload-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <p class="drop-title" id="dropTitle">拖放模型文件到这里</p>
+          <p class="drop-hint" id="dropHint">或<span class="choose-link"> 浏览并选择文件</span> · 支持 .3dm、.ts、.obj</p>
+          <div class="file-chip" id="fileChip">
+            <span class="file-icon" id="fileIcon">FILE</span>
+            <span class="file-info"><span class="file-name" id="fileName"></span><span class="file-size" id="fileSize"></span></span>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div>
+            <label class="field-label" for="targetFormat">转换为</label>
+            <select id="targetFormat" disabled>
+              <option value=".ts">GOCAD TSurf（.ts）</option>
+              <option value=".3dm">3DMine 网格（.3dm）</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-label">当前转换</span>
+            <div id="direction" style="height:46px;display:flex;align-items:center;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:#f8fafc;color:#61728a;font-size:13px">选择文件后显示转换方向</div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <div class="action-note" id="actionNote">转换完成后会下载新文件，原文件不会被修改。</div>
+          <div class="buttons">
+            <button class="secondary" id="resetButton" type="button">重置</button>
+            <button class="primary" id="convertButton" type="button" disabled><span class="spinner" aria-hidden="true"></span><span id="buttonText">转换并下载</span><svg id="downloadIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4m-3 6v2.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+        </div>
+        <div class="result" id="result" role="status" aria-live="polite">
+          <div class="result-head"><span class="result-symbol" id="resultSymbol">✓</span><div><div class="result-title" id="resultTitle">转换完成</div><div class="result-message" id="resultMessage"></div></div></div>
+          <div class="stats" id="stats"></div>
+        </div>
+      </div>
+      <div class="card-foot"><svg class="shield" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转换在浏览器本地完成，不会上传模型。转换会保留 XYZ 坐标和三角面连接；材质、纹理及颜色属性不会写入目标格式。</span></div>
+    </section>
+
+    <section class="support" aria-label="格式说明">
+      <div class="support-item"><span class="support-icon">3D</span><div><div class="support-title">3DMine 二进制网格</div><div class="support-copy">支持 3DMine 2011 AcDbFace 三角网结构。</div></div></div>
+      <div class="support-item"><span class="support-icon">TS</span><div><div class="support-title">GOCAD TSurf</div><div class="support-copy">支持 VRTX / PVRTX、TRGL，以及分段编号。</div></div></div>
+      <div class="support-item"><span class="support-icon">OBJ</span><div><div class="support-title">Wavefront OBJ</div><div class="support-copy">支持三角面和正负顶点索引；多边形需先三角化。</div></div></div>
+    </section>
+    <footer>离线单页工具 · 建议在目标软件中检查坐标范围和模型显示</footer>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+      const HEADER_B64 = 'DzNETWluZV8yMDExX0JpbgAAAAAIQWNEYkZhY2UGAAAABs34uPHD5gQAAAD//wAAAwAAAAAAAAAEAAAAAAAAAAYAAAAABgAAAAVzb2xpZAYAAAAFc29saWQJAAAA3nUAAA==';
+      const $ = (id) => document.getElementById(id);
+      const fileInput = $('fileInput');
+      const target = $('targetFormat');
+      const dropZone = $('dropZone');
+      const convertButton = $('convertButton');
+      let selectedFile = null;
+
+      const formatBytes = (n) => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 ** 2).toFixed(2)} MB`;
+      const shortName = (s) => s.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^_+|_+$/g, '') || 'Surface';
+      const checkNumber = (s, where) => {
+        const value = Number(s);
+        if (!Number.isFinite(value)) throw new Error(`${where}：坐标不是有效数字。`);
+        return value;
+      };
+      const boundsFor = (vertices) => {
+        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+        for (const p of vertices) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], p[a]); max[a] = Math.max(max[a], p[a]); }
+        return { min, max };
+      };
+      const createMesh = () => ({ vertices: [], faces: [] });
+
+      function parse3dm(buffer) {
+        const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+        const ascii = (start, length) => String.fromCharCode(...bytes.subarray(start, start + length));
+        if (bytes.byteLength < 0x65 || ascii(1, 15) !== '3DMine_2011_Bin' || ascii(0x15, 8) !== 'AcDbFace') {
+          throw new Error('不支持此 .3dm 结构；目前支持 3DMine 2011 AcDbFace 三角网文件。');
+        }
+        const vertexCount = view.getUint32(0x5d, true);
+        if (vertexCount < 3) throw new Error('3DM 文件中的顶点数量无效。');
+        const vertexStart = 0x61, vertexStride = 25;
+        const faceHeader = vertexStart + vertexCount * vertexStride;
+        if (!Number.isSafeInteger(faceHeader) || faceHeader + 8 > bytes.byteLength) throw new Error('3DM 文件顶点数据不完整。');
+        if (view.getUint32(faceHeader, true) !== 10) throw new Error('无法识别 3DM 文件中的三角面数据。');
+        const indexCount = view.getUint32(faceHeader + 4, true);
+        if (indexCount < 12 || indexCount % 4 !== 0) throw new Error('3DM 文件中的三角面数量无效。');
+        const triangleCount = indexCount / 4, faceStart = faceHeader + 8;
+        const expected = faceStart + triangleCount * 16 + 4;
+        if (expected !== bytes.byteLength || view.getUint32(bytes.byteLength - 4, true) !== 0xffffffff) {
+          throw new Error('3DM 文件长度或结束标记不符合支持的网格结构。');
+        }
+        const mesh = createMesh();
+        for (let i = 0; i < vertexCount; i++) {
+          const off = vertexStart + i * vertexStride;
+          const p = [view.getFloat64(off, true), view.getFloat64(off + 8, true), view.getFloat64(off + 16, true)];
+          if (!p.every(Number.isFinite)) throw new Error(`3DM 顶点 ${i + 1} 的坐标无效。`);
+          mesh.vertices.push(p);
+        }
+        for (let i = 0; i < triangleCount; i++) {
+          const off = faceStart + i * 16;
+          if (view.getUint32(off, true) !== 3) throw new Error(`3DM 面片 ${i + 1} 不是三角形。`);
+          const f = [view.getUint32(off + 4, true), view.getUint32(off + 8, true), view.getUint32(off + 12, true)];
+          if (f.some((id) => id >= vertexCount) || new Set(f).size !== 3) throw new Error(`3DM 面片 ${i + 1} 的顶点索引无效。`);
+          mesh.faces.push(f);
+        }
+        return mesh;
+      }
+
+      function parseObj(text) {
+        const mesh = createMesh();
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].replace(/#.*/, '').trim();
+          if (!line) continue;
+          const fields = line.split(/\s+/);
+          if (fields[0] === 'v') {
+            if (fields.length < 4) throw new Error(`OBJ 第 ${i + 1} 行：顶点数据不完整。`);
+            const p = fields.slice(1, 4).map((v, a) => checkNumber(v, `OBJ 第 ${i + 1} 行，坐标 ${a + 1}`));
+            if (fields.length === 5 && checkNumber(fields[4], `OBJ 第 ${i + 1} 行，齐次坐标`) !== 1) throw new Error(`OBJ 第 ${i + 1} 行：仅支持 w=1 的齐次顶点。`);
+            mesh.vertices.push(p);
+          } else if (fields[0] === 'f') {
+            if (fields.length !== 4) throw new Error(`OBJ 第 ${i + 1} 行：面片含 ${fields.length - 1} 个顶点。请先将网格三角化。`);
+            const f = fields.slice(1).map((part) => {
+              const textIndex = part.split('/')[0];
+              const index = Number(textIndex);
+              if (!Number.isInteger(index) || index === 0) throw new Error(`OBJ 第 ${i + 1} 行：顶点索引无效。`);
+              const resolved = index > 0 ? index - 1 : mesh.vertices.length + index;
+              if (resolved < 0 || resolved >= mesh.vertices.length) throw new Error(`OBJ 第 ${i + 1} 行：引用了不存在的顶点。`);
+              return resolved;
+            });
+            if (new Set(f).size !== 3) throw new Error(`OBJ 第 ${i + 1} 行：三角形重复引用了顶点。`);
+            mesh.faces.push(f);
+          }
+        }
+        if (mesh.vertices.length < 3 || mesh.faces.length < 1) throw new Error('OBJ 文件中没有找到顶点或三角面。');
+        return mesh;
+      }
+
+      function parseTs(text) {
+        const mesh = createMesh();
+        let localIds = new Map();
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.startsWith('#')) continue;
+          const fields = line.split(/\s+/);
+          if (fields[0] === 'TFACE') { localIds = new Map(); continue; }
+          if (fields[0] === 'VRTX' || fields[0] === 'PVRTX') {
+            if (fields.length < 5) throw new Error(`TS 第 ${i + 1} 行：顶点数据不完整。`);
+            const id = fields[1];
+            if (localIds.has(id)) throw new Error(`TS 第 ${i + 1} 行：同一个 TFACE 中有重复顶点 ID ${id}。`);
+            const p = fields.slice(2, 5).map((v, a) => checkNumber(v, `TS 第 ${i + 1} 行，坐标 ${a + 1}`));
+            localIds.set(id, mesh.vertices.length);
+            mesh.vertices.push(p);
+          } else if (fields[0] === 'TRGL') {
+            if (fields.length !== 4) throw new Error(`TS 第 ${i + 1} 行：TRGL 不是三角面。`);
+            const f = fields.slice(1).map((id) => {
+              if (!localIds.has(id)) throw new Error(`TS 第 ${i + 1} 行：当前 TFACE 未定义顶点 ID ${id}。`);
+              return localIds.get(id);
+            });
+            if (new Set(f).size !== 3) throw new Error(`TS 第 ${i + 1} 行：三角形重复引用了顶点。`);
+            mesh.faces.push(f);
+          }
+        }
+        if (mesh.vertices.length < 3 || mesh.faces.length < 1) throw new Error('TS 文件中没有找到顶点或三角面。');
+        return mesh;
+      }
+
+      function toTs(mesh, name) {
+        const safeName = shortName(name.replace(/\.[^.]+$/, ''));
+        const rows = ['GOCAD TSurf 1', 'HEADER {', `name:${safeName}`, '}', 'TFACE'];
+        for (let i = 0; i < mesh.vertices.length; i++) rows.push(`VRTX ${i + 1} ${mesh.vertices[i].map(String).join(' ')}`);
+        for (const f of mesh.faces) rows.push(`TRGL ${f.map((id) => id + 1).join(' ')}`);
+        rows.push('END');
+        return new TextEncoder().encode(rows.join('\n') + '\n');
+      }
+
+      function to3dm(mesh) {
+        if (mesh.vertices.length > 0xffffffff || mesh.faces.length > Math.floor(0xffffffff / 4)) throw new Error('网格超出 3DMine 文件的索引范围。');
+        const header = Uint8Array.from(atob(HEADER_B64), (c) => c.charCodeAt(0));
+        const faceHeader = 0x61 + mesh.vertices.length * 25;
+        const totalSize = faceHeader + 8 + mesh.faces.length * 16 + 4;
+        if (!Number.isSafeInteger(totalSize)) throw new Error('网格过大，无法生成输出文件。');
+        const bytes = new Uint8Array(totalSize);
+        bytes.set(header);
+        const view = new DataView(bytes.buffer);
+        view.setUint32(0x5d, mesh.vertices.length, true);
+        let off = 0x61;
+        for (const p of mesh.vertices) {
+          for (let a = 0; a < 3; a++) { if (!Number.isFinite(p[a])) throw new Error('网格包含无效坐标。'); view.setFloat64(off + a * 8, p[a], true); }
+          bytes[off + 24] = 0;
+          off += 25;
+        }
+        view.setUint32(faceHeader, 10, true);
+        view.setUint32(faceHeader + 4, mesh.faces.length * 4, true);
+        off = faceHeader + 8;
+        for (const f of mesh.faces) {
+          if (f.length !== 3 || new Set(f).size !== 3 || f.some((id) => !Number.isInteger(id) || id < 0 || id >= mesh.vertices.length)) throw new Error('网格中发现无效三角面。');
+          view.setUint32(off, 3, true);
+          for (let a = 0; a < 3; a++) view.setUint32(off + 4 + a * 4, f[a], true);
+          off += 16;
+        }
+        view.setUint32(off, 0xffffffff, true);
+        return bytes;
+      }
+
+      function setFile(file) {
+        selectedFile = file || null;
+        $('result').className = 'result';
+        if (!file) {
+          dropZone.classList.remove('has-file');
+          $('dropTitle').textContent = '拖放模型文件到这里';
+          $('dropHint').innerHTML = '或<span class="choose-link"> 浏览并选择文件</span> · 支持 .3dm、.ts、.obj';
+          target.disabled = true;
+          convertButton.disabled = true;
+          $('direction').textContent = '选择文件后显示转换方向';
+          return;
+        }
+        const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+        if (!['.3dm', '.ts', '.obj'].includes(ext)) { setFile(null); showError('请选择 .3dm、.ts 或 .obj 文件。'); return; }
+        dropZone.classList.add('has-file');
+        $('dropTitle').textContent = '文件已就绪';
+        $('dropHint').innerHTML = '点击此区域可重新选择文件';
+        $('fileName').textContent = file.name;
+        $('fileSize').textContent = `${formatBytes(file.size)} · ${ext.toUpperCase().slice(1)}`;
+        $('fileIcon').textContent = ext.slice(1).toUpperCase();
+        target.disabled = false;
+        target.value = ext === '.ts' ? '.3dm' : '.ts';
+        updateDirection();
+        convertButton.disabled = false;
+      }
+
+      function updateDirection() {
+        if (!selectedFile) return;
+        const ext = selectedFile.name.slice(selectedFile.name.lastIndexOf('.')).toLowerCase();
+        const sourceName = ext === '.3dm' ? '3DMine' : ext === '.ts' ? 'GOCAD TSurf' : 'OBJ 网格';
+        const targetName = target.value === '.3dm' ? '3DMine' : 'GOCAD TSurf';
+        if (ext === target.value) {
+          convertButton.disabled = true;
+          $('direction').textContent = '请选择不同的输出格式';
+        } else {
+          convertButton.disabled = false;
+          $('direction').textContent = `${sourceName}  →  ${targetName}`;
+        }
+      }
+
+      function showError(message) {
+        const result = $('result'); result.className = 'result visible error';
+        $('resultSymbol').textContent = '!'; $('resultTitle').textContent = '转换未完成'; $('resultMessage').textContent = message; $('stats').innerHTML = '';
+      }
+
+      function showSuccess(mesh, outputName, outputExt) {
+        const b = boundsFor(mesh.vertices);
+        const items = [
+          ['输出文件', outputExt.toUpperCase().slice(1)],
+          ['顶点数量', mesh.vertices.length.toLocaleString('zh-CN')],
+          ['三角面数', mesh.faces.length.toLocaleString('zh-CN')],
+          ['Z 范围', `${b.min[2].toLocaleString('zh-CN')} – ${b.max[2].toLocaleString('zh-CN')}`],
+        ];
+        $('stats').innerHTML = items.map(([label, value]) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-value" title="${value.replaceAll('"', '&quot;')}">${value}</div></div>`).join('');
+        $('result').className = 'result visible'; $('resultSymbol').textContent = '✓'; $('resultTitle').textContent = '转换完成'; $('resultMessage').textContent = `${outputName} 已下载`;
+      }
+
+      async function convert() {
+        if (!selectedFile || convertButton.disabled) return;
+        const ext = selectedFile.name.slice(selectedFile.name.lastIndexOf('.')).toLowerCase();
+        const outputExt = target.value;
+        convertButton.disabled = true; convertButton.classList.add('busy'); $('buttonText').textContent = '正在转换'; $('downloadIcon').style.display = 'none';
+        $('result').className = 'result';
+        try {
+          let mesh;
+          if (ext === '.3dm') mesh = parse3dm(await selectedFile.arrayBuffer());
+          else if (ext === '.ts') mesh = parseTs(await selectedFile.text());
+          else mesh = parseObj(await selectedFile.text());
+          const out = outputExt === '.3dm' ? to3dm(mesh) : toTs(mesh, selectedFile.name);
+          const outputName = selectedFile.name.replace(/\.[^.]+$/, '') + outputExt;
+          const blob = new Blob([out], { type: outputExt === '.3dm' ? 'application/octet-stream' : 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = outputName; document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+          showSuccess(mesh, outputName, outputExt);
+        } catch (error) {
+          showError(error instanceof Error ? error.message : '发生未知错误。');
+        } finally {
+          convertButton.classList.remove('busy'); $('buttonText').textContent = '转换并下载'; $('downloadIcon').style.display = '';
+          updateDirection();
+        }
+      }
+
+      fileInput.addEventListener('change', () => setFile(fileInput.files?.[0] || null));
+      target.addEventListener('change', updateDirection);
+      convertButton.addEventListener('click', convert);
+      $('resetButton').addEventListener('click', () => { fileInput.value = ''; setFile(null); });
+      for (const eventName of ['dragenter', 'dragover']) dropZone.addEventListener(eventName, (event) => { event.preventDefault(); dropZone.classList.add('dragging'); });
+      for (const eventName of ['dragleave', 'drop']) dropZone.addEventListener(eventName, (event) => { event.preventDefault(); dropZone.classList.remove('dragging'); });
+      dropZone.addEventListener('drop', (event) => setFile(event.dataTransfer?.files?.[0] || null));
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Model files and local test data should stay out of the repository.
+*.3dm
+*.ts
+*.obj
+*.mtl
+/test-data/
+/testdata/
+/samples/
+/outputs/
+/work/
