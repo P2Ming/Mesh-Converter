@@ -8,7 +8,7 @@
 - GOCAD TSurf `.ts` → 3DMine 2011 二进制 `AcDbFace` 三角网 `.3dm`
 - Wavefront `.obj` → GOCAD TSurf `.ts` 或 3DMine `.3dm`
 
-TSurf 支持 `VRTX`、`PVRTX`、`TRGL` 和多个 `TFACE` 段。不同 `TFACE` 中可重复使用顶点编号，转换时会映射为连续索引。OBJ 输入需要是三角网；四边形或多边形应先在源软件中三角化。
+TSurf 支持 `VRTX`、`PVRTX`、`TRGL`、多个 `TFACE` 段和一个文件中连续保存的多个具名 TSurf 模型。不同 `TFACE` 中可重复使用顶点编号，转换时会映射为连续索引。多个 TSurf 转为 3DM 时，每个模型单独保存为同名 `.3dm`，并下载为一个 ZIP 包；解压后可按名字逐个导入，避免合并成一个大模型。OBJ 输入需要是三角网；四边形或多边形应先在源软件中三角化。
 
 转换保留顶点坐标和三角面连接关系。材质、纹理、颜色、法向量及其他属性不写入目标文件。3DMine `.3dm` 目前仅支持 2011 `AcDbFace` 网格结构；其他版本或对象类型可能无法转换。
 

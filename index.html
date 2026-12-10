@@ -83,7 +83,7 @@
     .error .result-symbol { color: var(--error); background: #fbe4e5; }
     .result-title { font-size: 13px; font-weight: 750; }
     .result-message { color: var(--muted); font-size: 12px; }
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 17px 16px; }
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 0 17px 16px; }
     .stat { min-width: 0; padding: 10px 11px; border: 1px solid #e1eaf3; border-radius: 10px; background: white; }
     .stat-label { color: #8593a5; font-size: 10px; font-weight: 650; }
     .stat-value { overflow: hidden; margin-top: 4px; color: #263a53; font-size: 13px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
@@ -124,9 +124,9 @@
 
     <header class="intro">
       <h1>网格格式转换</h1>
-      <p class="subtitle">在 3DMine、GOCAD 与 OBJ 之间转换三角网面，保留顶点坐标和面片连接关系。</p>
+      <p class="subtitle">在 3DMine、GOCAD 与 OBJ 之间转换三角网，保留坐标、面片连接和多个模型的名称。</p>
       <div class="formats" aria-label="支持格式">
-        <span class="format"><b>3DM</b> 3DMine</span><span class="format-arrow">↔</span>
+        <span class="format"><b>3DM</b> 3DMine / ZIP</span><span class="format-arrow">↔</span>
         <span class="format"><b>TS</b> GOCAD</span><span class="format-arrow">↔</span>
         <span class="format"><b>OBJ</b> 网格</span>
       </div>
@@ -150,7 +150,7 @@
             <label class="field-label" for="targetFormat">转换为</label>
             <select id="targetFormat" disabled>
               <option value=".ts">GOCAD TSurf（.ts）</option>
-              <option value=".3dm">3DMine 网格（.3dm）</option>
+            <option value=".3dm">3DMine 网格（多模型打包为 ZIP）</option>
             </select>
           </div>
           <div>
@@ -171,12 +171,12 @@
           <div class="stats" id="stats"></div>
         </div>
       </div>
-      <div class="card-foot"><svg class="shield" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转换在浏览器本地完成，不会上传模型。转换会保留 XYZ 坐标和三角面连接；材质、纹理及颜色属性不会写入目标格式。</span></div>
+      <div class="card-foot"><svg class="shield" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.6-2.8 8-7 10-4.2-2-7-5.4-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转换在浏览器本地完成，不会上传模型。TS 中的多个 GOCAD TSurf 会分别生成同名 3DM，并打包为 ZIP。材质、纹理及颜色属性不会写入目标格式。</span></div>
     </section>
 
     <section class="support" aria-label="格式说明">
       <div class="support-item"><span class="support-icon">3D</span><div><div class="support-title">3DMine 二进制网格</div><div class="support-copy">支持 3DMine 2011 AcDbFace 三角网结构。</div></div></div>
-      <div class="support-item"><span class="support-icon">TS</span><div><div class="support-title">GOCAD TSurf</div><div class="support-copy">支持 VRTX / PVRTX、TRGL，以及分段编号。</div></div></div>
+      <div class="support-item"><span class="support-icon">TS</span><div><div class="support-title">GOCAD TSurf</div><div class="support-copy">支持 VRTX / PVRTX、TRGL 和多个具名 TSurf 模型。</div></div></div>
       <div class="support-item"><span class="support-icon">OBJ</span><div><div class="support-title">Wavefront OBJ</div><div class="support-copy">支持三角面和正负顶点索引；多边形需先三角化。</div></div></div>
     </section>
     <footer>离线单页工具 · 建议在目标软件中检查坐标范围和模型显示</footer>
@@ -194,7 +194,7 @@
       let selectedFile = null;
 
       const formatBytes = (n) => n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 ** 2).toFixed(2)} MB`;
-      const shortName = (s) => s.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^_+|_+$/g, '') || 'Surface';
+      const shortName = (s) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().replace(/[. ]+$/g, '') || 'Surface';
       const checkNumber = (s, where) => {
         const value = Number(s);
         if (!Number.isFinite(value)) throw new Error(`${where}：坐标不是有效数字。`);
@@ -205,7 +205,7 @@
         for (const p of vertices) for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], p[a]); max[a] = Math.max(max[a], p[a]); }
         return { min, max };
       };
-      const createMesh = () => ({ vertices: [], faces: [] });
+      const createMesh = (name = '') => ({ name, vertices: [], faces: [] });
 
       function parse3dm(buffer) {
         const bytes = new Uint8Array(buffer), view = new DataView(buffer);
@@ -274,13 +274,26 @@
       }
 
       function parseTs(text) {
-        const mesh = createMesh();
+        const surfaces = [];
+        let mesh = null;
         let localIds = new Map();
+        let inMainHeader = false;
         const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i].trim();
           if (!line || line.startsWith('#')) continue;
           const fields = line.split(/\s+/);
+          if (fields[0] === 'GOCAD' && fields[1] === 'TSurf') {
+            mesh = createMesh(`Surface_${surfaces.length + 1}`);
+            surfaces.push(mesh);
+            localIds = new Map();
+            inMainHeader = false;
+            continue;
+          }
+          if (!mesh) { mesh = createMesh('Surface_1'); surfaces.push(mesh); }
+          if (fields[0] === 'HEADER') { inMainHeader = true; continue; }
+          if (inMainHeader && fields[0] === 'name:') { mesh.name = fields.slice(1).join(' ') || mesh.name; continue; }
+          if (fields[0] === '}') { inMainHeader = false; continue; }
           if (fields[0] === 'TFACE') { localIds = new Map(); continue; }
           if (fields[0] === 'VRTX' || fields[0] === 'PVRTX') {
             if (fields.length < 5) throw new Error(`TS 第 ${i + 1} 行：顶点数据不完整。`);
@@ -299,8 +312,9 @@
             mesh.faces.push(f);
           }
         }
-        if (mesh.vertices.length < 3 || mesh.faces.length < 1) throw new Error('TS 文件中没有找到顶点或三角面。');
-        return mesh;
+        const usable = surfaces.filter((surface) => surface.vertices.length || surface.faces.length);
+        if (!usable.length || usable.some((surface) => surface.vertices.length < 3 || surface.faces.length < 1)) throw new Error('TS 中存在没有完整顶点或三角面的对象。');
+        return usable;
       }
 
       function toTs(mesh, name) {
@@ -339,6 +353,38 @@
         }
         view.setUint32(off, 0xffffffff, true);
         return bytes;
+      }
+
+      function toZip(files) {
+        const encoder = new TextEncoder();
+        const crcTable = new Uint32Array(256);
+        for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); crcTable[n] = c >>> 0; }
+        const crc32 = (bytes) => { let crc = 0xffffffff; for (const b of bytes) crc = crcTable[(crc ^ b) & 0xff] ^ (crc >>> 8); return (crc ^ 0xffffffff) >>> 0; };
+        const chunks = [], central = [];
+        let offset = 0;
+        const put16 = (view, at, value) => view.setUint16(at, value, true);
+        const put32 = (view, at, value) => view.setUint32(at, value, true);
+        const used = new Set();
+        for (const file of files) {
+          const safe = shortName(file.name);
+          let filename = safe, suffix = 2;
+          while (used.has(filename.toLowerCase())) filename = `${safe}_${suffix++}`;
+          used.add(filename.toLowerCase());
+          const nameBytes = encoder.encode(`${filename}.3dm`), data = file.data, crc = crc32(data);
+          const local = new Uint8Array(30 + nameBytes.length), lv = new DataView(local.buffer);
+          put32(lv, 0, 0x04034b50); put16(lv, 4, 20); put16(lv, 6, 0x0800); put16(lv, 8, 0); put16(lv, 10, 0); put16(lv, 12, 0);
+          put32(lv, 14, crc); put32(lv, 18, data.length); put32(lv, 22, data.length); put16(lv, 26, nameBytes.length); put16(lv, 28, 0); local.set(nameBytes, 30);
+          chunks.push(local, data);
+          const record = new Uint8Array(46 + nameBytes.length), cv = new DataView(record.buffer);
+          put32(cv, 0, 0x02014b50); put16(cv, 4, 20); put16(cv, 6, 20); put16(cv, 8, 0x0800); put16(cv, 10, 0); put16(cv, 12, 0); put16(cv, 14, 0);
+          put32(cv, 16, crc); put32(cv, 20, data.length); put32(cv, 24, data.length); put16(cv, 28, nameBytes.length); put16(cv, 30, 0); put16(cv, 32, 0); put16(cv, 34, 0); put16(cv, 36, 0); put32(cv, 38, 0); put32(cv, 42, offset); record.set(nameBytes, 46);
+          central.push(record);
+          offset += local.length + data.length;
+        }
+        const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+        const end = new Uint8Array(22), ev = new DataView(end.buffer);
+        put32(ev, 0, 0x06054b50); put16(ev, 4, 0); put16(ev, 6, 0); put16(ev, 8, files.length); put16(ev, 10, files.length); put32(ev, 12, centralSize); put32(ev, 16, offset); put16(ev, 20, 0);
+        return new Blob([...chunks, ...central, end], { type: 'application/zip' });
       }
 
       function setFile(file) {
@@ -386,12 +432,15 @@
         $('resultSymbol').textContent = '!'; $('resultTitle').textContent = '转换未完成'; $('resultMessage').textContent = message; $('stats').innerHTML = '';
       }
 
-      function showSuccess(mesh, outputName, outputExt) {
-        const b = boundsFor(mesh.vertices);
+      function showSuccess(meshes, outputName, outputExt) {
+        const vertices = meshes.reduce((sum, mesh) => sum + mesh.vertices.length, 0);
+        const faces = meshes.reduce((sum, mesh) => sum + mesh.faces.length, 0);
+        const b = boundsFor(meshes.flatMap((mesh) => mesh.vertices));
         const items = [
           ['输出文件', outputExt.toUpperCase().slice(1)],
-          ['顶点数量', mesh.vertices.length.toLocaleString('zh-CN')],
-          ['三角面数', mesh.faces.length.toLocaleString('zh-CN')],
+          ['独立模型', meshes.length.toLocaleString('zh-CN')],
+          ['顶点数量', vertices.toLocaleString('zh-CN')],
+          ['三角面数', faces.toLocaleString('zh-CN')],
           ['Z 范围', `${b.min[2].toLocaleString('zh-CN')} – ${b.max[2].toLocaleString('zh-CN')}`],
         ];
         $('stats').innerHTML = items.map(([label, value]) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-value" title="${value.replaceAll('"', '&quot;')}">${value}</div></div>`).join('');
@@ -405,17 +454,28 @@
         convertButton.disabled = true; convertButton.classList.add('busy'); $('buttonText').textContent = '正在转换'; $('downloadIcon').style.display = 'none';
         $('result').className = 'result';
         try {
-          let mesh;
-          if (ext === '.3dm') mesh = parse3dm(await selectedFile.arrayBuffer());
-          else if (ext === '.ts') mesh = parseTs(await selectedFile.text());
-          else mesh = parseObj(await selectedFile.text());
-          const out = outputExt === '.3dm' ? to3dm(mesh) : toTs(mesh, selectedFile.name);
-          const outputName = selectedFile.name.replace(/\.[^.]+$/, '') + outputExt;
-          const blob = new Blob([out], { type: outputExt === '.3dm' ? 'application/octet-stream' : 'text/plain;charset=utf-8' });
+          let meshes;
+          if (ext === '.3dm') meshes = [parse3dm(await selectedFile.arrayBuffer())];
+          else if (ext === '.ts') meshes = parseTs(await selectedFile.text());
+          else meshes = [parseObj(await selectedFile.text())];
+          let blob, outputName, actualExt = outputExt;
+          if (outputExt === '.3dm') {
+            if (meshes.length === 1) {
+              blob = new Blob([to3dm(meshes[0])], { type: 'application/octet-stream' });
+              outputName = `${shortName(meshes[0].name || selectedFile.name.replace(/\.[^.]+$/, ''))}.3dm`;
+            } else {
+              const files = meshes.map((mesh, i) => ({ name: mesh.name || `Surface_${i + 1}`, data: to3dm(mesh) }));
+              blob = toZip(files); actualExt = '.zip';
+              outputName = `${shortName(selectedFile.name.replace(/\.[^.]+$/, ''))}_models.zip`;
+            }
+          } else {
+            blob = new Blob([toTs(meshes[0], selectedFile.name)], { type: 'text/plain;charset=utf-8' });
+            outputName = selectedFile.name.replace(/\.[^.]+$/, '') + '.ts';
+          }
           const url = URL.createObjectURL(blob), a = document.createElement('a');
           a.href = url; a.download = outputName; document.body.append(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(url), 30000);
-          showSuccess(mesh, outputName, outputExt);
+          showSuccess(meshes, outputName, actualExt);
         } catch (error) {
           showError(error instanceof Error ? error.message : '发生未知错误。');
         } finally {
